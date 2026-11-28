@@ -31,6 +31,7 @@ Use only the named easings from `src/animation/ease.ts`:
 - Every animation step must be interruptible (tween can be cancelled mid-flight).
 
 ## Color Palette (never hardcode outside these)
+A see-through version of one of these (for example `rgba(18,14,28,0.85)` for a dimmed `--night` overlay) is allowed.
 Sprite shading drawn before the palette guard hook existed uses extra shades of these colors. New code uses only the
 nine below; `.kiro/hooks/palette-guard.json` checks every newly added line.
 ```

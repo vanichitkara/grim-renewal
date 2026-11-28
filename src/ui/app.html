@@ -586,6 +586,7 @@ function markRevenant(id) {
 // textContent only: merchant names come from email.
 const cardEls = new Map();
 const approvedIds = new Set();
+const tombShown = new Set();
 let visibleSubs = [];
 
 function buildCard(s) {
@@ -687,6 +688,13 @@ subscribe((e) => {
     if (el) {
       el.classList.add('dead');
       el.querySelector('button').textContent = 'Cancelled';
+    }
+    // Demo: open the grave picture once, after the kill has played. Never over another dialog.
+    if (isDemoPage && !tombShown.has(e.subscriptionId)) {
+      tombShown.add(e.subscriptionId);
+      setTimeout(() => {
+        if (!document.querySelector('[role="dialog"][aria-modal="true"]')) void dashboard.openTombstone(e.subscriptionId);
+      }, 3500);
     }
   }
 });

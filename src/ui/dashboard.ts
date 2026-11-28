@@ -14,6 +14,7 @@ import { makeIcs } from '../kit/ics.ts';
 import { loadCelebrated, markCelebrated } from '../kit/last-scan.ts';
 import { openCancelKit, defaultDeps } from './cancel-kit.ts';
 import type { KitDeps } from './cancel-kit.ts';
+import { buildTombstone, openTombstoneDialog } from './tombstone-card.ts';
 
 export interface TrialRow { sub: Subscription; days: number; status: string }
 
@@ -62,6 +63,10 @@ export function createDashboard(opts: DashboardOpts = {}) {
   const celebrated = opts.remember === false ? new Set<string>() : loadCelebrated();
   let rows: Row[] = [];
   let lastListSig = '';
+  /** ISO day the Reaper finished each cancel, for the tombstone's date. */
+  const reaperDoneOn = new Map<string, string>();
+  /** A tombstone exists once the cancel is done or claimed. */
+  const hasGrave = (word: string): boolean => word === 'Verified' || word === 'Waiting to verify';
 
   // Demo (remember: false) keeps "I cancelled it" in memory only, so every demo run starts fresh.
   const sessionClaims: Record<string, string> = {};
@@ -107,6 +112,12 @@ export function createDashboard(opts: DashboardOpts = {}) {
       // The detail often starts with the same word ("Verified: no charge seen..."). Say it once.
       const detail = st.detail && !st.detail.toLowerCase().startsWith(st.word.toLowerCase()) ? st.detail : st.detail?.replace(/^[A-Za-z ]+:\s*/, '');
       if (detail) line.append(` · ${detail}`);
+      const row = card.querySelector<HTMLElement>('.btnrow');
+      const tomb = row?.querySelector<HTMLButtonElement>('button[data-tomb]');
+      if (row && hasGrave(st.word) && !tomb) {
+        const name = card.querySelector('h3')?.textContent ?? 'this subscription';
+        row.append(tombButton(card.dataset['id']!, name));
+      } else if (tomb && !hasGrave(st.word)) tomb.remove();
       // Already cancelled (verified, or the user said so): do not offer the Reaper again. The Cancel kit stays.
       const reap = card.querySelector<HTMLButtonElement>('button:not(.ghost)');
       if (reap) {
@@ -148,11 +159,28 @@ export function createDashboard(opts: DashboardOpts = {}) {
       kit.addEventListener('click', () => openKit(r.id));
       act.append(kit);
       if (r.isTrial) act.append(remindButton(r.id, r.name));
+      if (hasGrave(r.status)) act.append(tombButton(r.id, r.name));
       tr.append(name, mk('td', 'num', r.price), mk('td', '', r.forgotten), st, act);
       tb.append(tr);
     }
     table.append(tb);
     $('listView').replaceChildren(table);
+  }
+
+  function tombButton(id: string, name: string): HTMLButtonElement {
+    const b = mk('button', 'ghost', 'See its tombstone'); b.type = 'button';
+    b.dataset['tomb'] = '1';
+    b.setAttribute('aria-label', `See the tombstone for ${name}`);
+    b.addEventListener('click', () => { void openTombstone(id); });
+    return b;
+  }
+
+  /** Open the shareable grave picture for a cancelled subscription. */
+  function openTombstone(id: string): Promise<void> {
+    const row = rows.find((r) => r.sub.id === id);
+    if (!row) return Promise.resolve();
+    const on = claims()[id] ?? reaperDoneOn.get(id) ?? row.assessment.since ?? null;
+    return openTombstoneDialog(buildTombstone(row.sub, row.assessment, on, now()));
   }
 
   function remindButton(id: string, name: string): HTMLButtonElement {
@@ -222,10 +250,10 @@ export function createDashboard(opts: DashboardOpts = {}) {
   return {
     /** The scene reports its subscriptions and trials here. */
     setData(s: Subscription[], t: TrialRow[]): void { subs = s; trials = t; refresh(); },
-    setReaper(id: string, st: ReaperState): void { reaper.set(id, st); refresh(); },
+    setReaper(id: string, st: ReaperState): void { reaper.set(id, st); if (st === 'done') reaperDoneOn.set(id, now().toISOString().slice(0, 10)); refresh(); },
     /** After a scan: assessments from sweepForChanges win over a fresh calculation. */
     setSweep(results: readonly SweepResult[]): void { sweep = new Map(results.map((r) => [r.id, r.assessment])); refresh(); },
-    statusOf, openKit, remind, refresh, setView,
+    statusOf, openKit, openTombstone, remind, refresh, setView,
   };
 }
 

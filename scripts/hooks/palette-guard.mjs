@@ -17,7 +17,14 @@ export function check(path, addedLines) {
       if (!PALETTE.includes(hex.toLowerCase())) problems.push(`${at}: colour ${hex} is not in the animation.md palette (${PALETTE.join(' ')}).`);
     }
     for (const hex of text.match(/#[0-9a-fA-F]{3}(?![0-9a-fA-F])/g) ?? []) problems.push(`${at}: short colour ${hex}. Use a palette colour (${PALETTE.join(' ')}).`);
-    if (/\b(rgba?|hsla?)\(\s*\d/.test(text)) problems.push(`${at}: rgb()/hsl() colour. Use a palette colour, or rgba of one (add it to animation.md first).`);
+    for (const m of text.matchAll(/\b(rgba?|hsla?)\(([^)]*)\)/g)) {
+      const parts = m[2].split(/[\s,/]+/).filter(Boolean).map(Number);
+      const hex = m[1].startsWith('rgb') && parts.length >= 3 && parts.slice(0, 3).every((v) => Number.isInteger(v) && v >= 0 && v <= 255)
+        ? '#' + parts.slice(0, 3).map((v) => v.toString(16).padStart(2, '0')).join('')
+        : null;
+      // A see-through palette colour (rgba of one of the nine) is allowed; anything else is not.
+      if (!hex || !PALETTE.includes(hex)) problems.push(`${at}: ${m[0]} is not a palette colour. Use one of ${PALETTE.join(' ')}, or rgba() of one.`);
+    }
     if (/cubic-bezier\(/.test(text) && !path.endsWith('ease.ts')) problems.push(`${at}: inline cubic-bezier. Use a named easing from src/animation/ease.ts.`);
     if (/from\s+['"](pixi\.js|phaser|@pixi\/)/.test(text)) problems.push(`${at}: game engine import. animation.md: Canvas 2D only unless approved.`);
     if (/imageSmoothingEnabled\s*=\s*true/.test(text)) problems.push(`${at}: smoothing on. animation.md: never smooth pixel art.`);
