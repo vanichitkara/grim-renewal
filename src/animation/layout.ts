@@ -4,7 +4,7 @@
  * The mansion front shows one page of slots at a time. Each column holds a
  * ground-floor door and an upper-floor door. Slot i (0-based, in the order
  * subscriptions were added) sits on page floor(i / PER_PAGE); inside a page the
- * slots fill column by column: ground door, upper door, ground door, upper door, ...
+ * ground floor fills first, left to right (up to COLS doors in one row), then the upper floor.
  * Page numbers here are 0-based. `pageInfo` returns the 1-based numbers the UI shows.
  */
 
@@ -74,8 +74,8 @@ export function pageSlots(total: number, page: number): number[] {
 
 export function slotPos(index: number): SlotPos {
   const local = ((index % PER_PAGE) + PER_PAGE) % PER_PAGE;
-  const col = Math.floor(local / 2);
-  const floor: Floor = local % 2 === 0 ? 'ground' : 'upper';
+  const col = local % COLS;
+  const floor: Floor = local < COLS ? 'ground' : 'upper';
   const cx = Math.round(LEFT_MARGIN + SPACING * (col + 0.5));
   const feetY = floor === 'ground' ? FLOOR : UPPER_FLOOR;
   return {
