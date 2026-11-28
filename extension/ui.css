@@ -4,3 +4,4 @@ h1 { font-size: 18px; margin: 0 0 8px; color: #c99bff; }
 button { font: inherit; padding: 8px 14px; margin-right: 8px; border: 2px solid #f2b84b; background: #f2b84b; color: #120e1c; cursor: pointer; }
 button.ghost { background: transparent; color: #ece6d6; border-color: #2a2240; }
 button:focus-visible { outline: 2px solid #f2b84b; outline-offset: 2px; }
+h2 { font-size: 15px; margin: 14px 0 4px; color: #f2b84b; }

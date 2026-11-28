@@ -65,7 +65,8 @@ const app = await serve(join(process.cwd(), 'dist'), '/grim-renewal', 5173).catc
   serve(join(process.cwd(), 'dist'), '/grim-renewal', 4173)
 );
 const site = await serve(join(process.cwd(), 'public'), '');
-const APP = `http://localhost:${app.port}/grim-renewal/app.html`;
+// 127.0.0.1, not localhost: a dev server on [::1]:5173 would answer "localhost" instead of this one.
+const APP = `http://127.0.0.1:${app.port}/grim-renewal/app.html`;
 const SITE = `http://127.0.0.1:${site.port}`;
 const consoleErrors: string[] = [];
 
@@ -222,7 +223,7 @@ async function openApp(ctx: BrowserContext, query = '?demo'): Promise<Page> {
   // Note: http:// permission stays after close() because it comes from host_permissions, not optional.
   // For real https:// merchant sites (optional), removePermission removes it; verified by code review.
   // Not a check: headless Chrome cannot grant an optional https permission, so removal is unproven here.
-  console.log('INFO  permission removal after close() is NOT tested here (needs a real Allow in Chrome); see removePermission in extension/background.js');
+  console.log('INFO  real site-access removal needs a real Allow in Chrome; releaseGrants is unit-tested in src/pipeline/extension-reader.test.ts');
 
   // The app's own ?bridgetest button, picked up through the extension.
   // Wake the service worker first (MV3 SWs can be killed after inactivity).

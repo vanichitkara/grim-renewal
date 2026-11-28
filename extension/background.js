@@ -1,6 +1,7 @@
 // Service worker. Talks only to the Grim Renewal app origins listed in the manifest.
 // Privacy: never logs page text or URLs; never types; one tab, the one it opened.
 import { originAllowed, cancelSiteOrigin } from './origins.js';
+import { releaseGrants } from './grants.js';
 
 const VERSION = chrome.runtime.getManifest().version;
 const APP_ORIGINS = chrome.runtime.getManifest().externally_connectable.matches;
@@ -106,19 +107,16 @@ async function askPermission(origin, appOrigin) {
   });
 }
 
-/** Remove the host permission for this origin (called on close). */
-async function removePermission(origin) {
-  if (!origin) return;
-  try {
-    await chrome.permissions.remove({ origins: [origin + '/*'] });
-  } catch {
-    // Best-effort; not fatal.
-  }
+/** End of a run (or a leftover from an earlier one): give back every site's access. */
+async function releaseAll() {
+  await releaseGrants(chrome.permissions);
 }
 
 async function navigate(url, appOrigin) {
   const origin = cancelSiteOrigin(url);
   if (!origin) throw new Error('bad_url');
+  // One site at a time: drop access to any other site before this run asks for its own.
+  await releaseGrants(chrome.permissions, origin);
   if (!(await chrome.permissions.contains({ origins: [origin + '/*'] }))) {
     if (!(await askPermission(origin, appOrigin))) throw new Error('permission_denied');
   }
@@ -183,15 +181,9 @@ async function click(ref) {
 
 async function close() {
   const id = await getTabId();
-  // SHOULD 3: remove the host permission for the tab's origin before closing.
-  if (id !== null) {
-    const tab = await chrome.tabs.get(id).catch(() => null);
-    if (tab && tab.url) {
-      const origin = cancelSiteOrigin(tab.url);
-      await removePermission(origin);
-    }
-    await chrome.tabs.remove(id).catch(() => {});
-  }
+  if (id !== null) await chrome.tabs.remove(id).catch(() => {});
+  // Always, even when no tab was opened (a run that stopped early still got its Allow).
+  await releaseAll();
   await setTabId(null);
   await setToken(null);
 }
@@ -228,13 +220,14 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, reply) => {
 });
 
 // The user closed our tab by hand: forget the tab AND remove the host permission.
+// (The tab is already gone here, so its URL cannot be read: release everything instead.)
 chrome.tabs.onRemoved.addListener(async (id) => {
   if ((await getTabId()) !== id) return;
-  const tab = await chrome.tabs.get(id).catch(() => null);
-  if (tab && tab.url) {
-    const origin = cancelSiteOrigin(tab.url);
-    await removePermission(origin);
-  }
+  await releaseAll();
   await setTabId(null);
   await setToken(null);
 });
+
+// Chrome restart, install or update: no run is going on, so no site should keep access.
+chrome.runtime.onStartup.addListener(() => { void releaseAll(); });
+chrome.runtime.onInstalled.addListener(() => { void releaseAll(); });

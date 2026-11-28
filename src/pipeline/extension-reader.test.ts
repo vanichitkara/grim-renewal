@@ -184,3 +184,39 @@ describe('origins', () => {
     expect(origins.cancelSiteOrigin('file:///etc/passwd')).toBeNull();
   });
 });
+
+// @ts-ignore plain JS module without types
+import { releaseGrants, grantedSites } from '../../extension/grants.js';
+
+function fakePermissions(start: string[]) {
+  const set = new Set(start);
+  return {
+    set,
+    getAll: async () => ({ origins: [...set] }),
+    remove: async ({ origins }: { origins: string[] }) => { origins.forEach((o) => set.delete(o)); return true; },
+  };
+}
+
+describe('site access grants', () => {
+  it('removes every granted site at the end of a run (even with no tab opened)', async () => {
+    const p = fakePermissions(['http://localhost:5173/*', 'https://cloudbox.test/*']);
+    expect(await releaseGrants(p)).toHaveLength(2);
+    expect(p.set.size).toBe(0);
+    expect(await grantedSites(p)).toEqual([]);
+  });
+  it('keeps only the site of the run that is starting (one site at a time)', async () => {
+    const p = fakePermissions(['https://old.test/*', 'https://new.test/*']);
+    await releaseGrants(p, 'https://new.test');
+    expect([...p.set]).toEqual(['https://new.test/*']);
+  });
+  it('still removes the rest when one removal fails', async () => {
+    const p = fakePermissions(['https://a.test/*', 'https://b.test/*']);
+    let first = true;
+    const flaky = { ...p, remove: async (arg: { origins: string[] }) => {
+      if (first && arg.origins.length > 1) { first = false; throw new Error('bad'); }
+      return p.remove(arg);
+    } };
+    await releaseGrants(flaky);
+    expect(p.set.size).toBe(0);
+  });
+});
