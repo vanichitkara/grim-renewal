@@ -53,7 +53,8 @@ export function buildTombstone(
   const level = rotLevel(sub, now.getTime());
   const e = epitaph(sub, assessment, level, sub.id);
   const rot = rotLabel(level);
-  const when = dayText(cancelledOn) || dayText(assessment.since) || dayText(now.toISOString());
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const when = dayText(cancelledOn) || dayText(assessment.since) || dayText(today);
   const dateText = `Cancelled ${when}`;
   const slug = sub.merchant.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'subscription';
   return {

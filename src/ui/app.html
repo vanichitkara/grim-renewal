@@ -883,7 +883,8 @@ if (oauthToken) {
     if (qs.has('debug') || qs.has('demo')) {
       rev.hidden = false;
       rev.addEventListener('click', () => {
-        if (!raiseRevenant()) announceGraveyard('Cancel a subscription first, then a charge can come back.');
+        // A month later: the dispute letter shows the cancel date 30 days back and today's charge.
+        if (!raiseRevenant((id, cancelledOn) => dashboard.setCancelledOn(id, cancelledOn))) announceGraveyard('Cancel a subscription first, then a charge can come back.');
       });
     }
     document.getElementById('connectGmail')?.addEventListener('click', signIn);

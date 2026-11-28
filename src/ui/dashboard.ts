@@ -56,6 +56,11 @@ const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
   return e;
 };
 
+/** The user's own calendar day as YYYY-MM-DD (not UTC, which is a day off near midnight). */
+export function localDay(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export function createDashboard(opts: DashboardOpts = {}) {
   const now = opts.now ?? (() => new Date());
   let subs: Subscription[] = [];
@@ -186,7 +191,14 @@ export function createDashboard(opts: DashboardOpts = {}) {
     const row = rows.find((r) => r.sub.id === id);
     if (!row) return Promise.resolve();
     const on = claims()[id] ?? reaperDoneOn.get(id) ?? row.assessment.since ?? null;
-    return openTombstoneDialog(buildTombstone(row.sub, row.assessment, on, now()));
+    return openTombstoneDialog(buildTombstone(row.sub, row.assessment, on, now())).then(() => {
+      // The button that opened the flow may be gone (auto-open after a cancel): land on this card's tombstone button.
+      if (!document.activeElement || document.activeElement === document.body) {
+        // The card and its List row both carry the button; focus the one that is on screen.
+        const btns = [...document.querySelectorAll<HTMLButtonElement>(`[data-id="${CSS.escape(id)}"] button[data-tomb]`)];
+        btns.find((b) => b.offsetParent !== null)?.focus();
+      }
+    });
   }
 
   function remindButton(id: string, name: string): HTMLButtonElement {
@@ -260,7 +272,9 @@ export function createDashboard(opts: DashboardOpts = {}) {
   return {
     /** The scene reports its subscriptions and trials here. */
     setData(s: Subscription[], t: TrialRow[]): void { subs = s; trials = t; refresh(); },
-    setReaper(id: string, st: ReaperState, newChargeDate?: string): void { reaper.set(id, st); if (st === 'came_back') { disputed.delete(id); if (newChargeDate) newChargeOn.set(id, newChargeDate.slice(0, 10)); } if (st === 'done') reaperDoneOn.set(id, now().toISOString().slice(0, 10)); refresh(); },
+    setReaper(id: string, st: ReaperState, newChargeDate?: string): void { reaper.set(id, st); if (st === 'came_back') { disputed.delete(id); if (newChargeDate) newChargeOn.set(id, newChargeDate.slice(0, 10)); } if (st === 'done') reaperDoneOn.set(id, localDay(now())); refresh(); },
+    /** Demo only: say when the Reaper cancelled it, so a scripted comeback has a believable gap. */
+    setCancelledOn(id: string, iso: string): void { reaperDoneOn.set(id, iso.slice(0, 10)); refresh(); },
     /** After a scan: assessments from sweepForChanges win over a fresh calculation. */
     setSweep(results: readonly SweepResult[]): void { sweep = new Map(results.map((r) => [r.id, r.assessment])); refresh(); },
     statusOf, openKit, openTombstone, remind, refresh, setView,

@@ -1293,8 +1293,10 @@ function frame(now: number): void {
   // Bubble tracks reaper
   if (!bubbleEl.hidden) {
     // Keep the bubble on the stage even when the reaper stands at the left or right edge.
-    const bx = Math.min(W - 70, Math.max(70, reaper.x - cam.x));
-    bubbleEl.style.left = (bx / W * 100) + '%';
+    const wrapW = wrapEl.clientWidth || W;
+    const half = bubbleEl.offsetWidth / 2 + 4;
+    const px = ((reaper.x - cam.x) / W) * wrapW;
+    bubbleEl.style.left = Math.min(wrapW - half, Math.max(half, px)) + 'px';
     bubbleEl.style.top = ((FLOOR - 52 - reaper.lift) / H * 100) + '%';
   }
 
