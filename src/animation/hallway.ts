@@ -610,13 +610,20 @@ async function reapOne(id: string): Promise<void> {
 
   // Approach starts here, on `approved` (the enqueue gate), never earlier.
   await showSlotPage(i);
+  // A revenant stands outside its open door already: no knocking, no Fight back button while the Reaper works.
+  const wasRevenant = !!slot.revenant;
+  if (wasRevenant) showFight(id, false);
   setStatus(id, 'walking');
   await goTo(pos.reaperX, pos.reaperLift);
   reaper.facing = 1;
-  setStatus(id, 'knocking');
-  bubble('Knock knock');
-
-  await knockKnock(slot, pc.knocks);
+  if (wasRevenant) {
+    bubble('Back to the grave.');
+    await waitMs(600);
+  } else {
+    setStatus(id, 'knocking');
+    bubble('Knock knock');
+    await knockKnock(slot, pc.knocks);
+  }
   bubble(null);
   setStatus(id, 'opening');
   sfx.creak();
@@ -634,6 +641,7 @@ async function reapOne(id: string): Promise<void> {
   const result = await waitForCancelResult(id);
 
   if (result.ok) {
+    slot.revenant = false; // cancelled again: the red eyes go out with it
     await kill(id);
   } else {
     bubble(null);
@@ -1022,7 +1030,8 @@ export function enqueue(id: string): void {
   }
   const s = slots.find((sl) => sl.sub.id === id);
   if (!s) return;
-  if (s.queued || s.slot.status !== 'idle') return;
+  // A charge that came back can be sent to the Reaper again (status 'revenant').
+  if (s.queued || (s.slot.status !== 'idle' && s.slot.status !== 'revenant')) return;
   unlockAudio();
   s.queued = true;
   s.slot.status = 'queued';

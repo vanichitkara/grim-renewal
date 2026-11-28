@@ -122,8 +122,50 @@ def svg(bg: bool) -> str:
 
 here = os.path.dirname(os.path.abspath(__file__))
 ui = os.path.join(here, '..', 'src', 'ui')
+
+# A separate 16x16 drawing for the browser tab: at 16 px the 32-grid scythe blurs,
+# so this one keeps only a bold gold blade, a white handle, the stone and a 3-pixel "$".
+FAV16 = [
+    "................",
+    "...ccccccc......",
+    ".cc.......cb....",
+    "cc.........b....",
+    "...........b....",
+    "...bbbbbbb.b....",
+    "..bsssssssbb....",
+    "..bssscsssbb....",
+    "..bssscccsbb....",
+    "..bsscssssbb....",
+    "..bssscccsbb....",
+    "..bssssscsbb....",
+    "..bsscccssbb....",
+    "..bsssscssbb....",
+    ".gggggggggggggg.",
+    "................",
+]
+
+
+def svg16() -> str:
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">',
+           f'<rect width="16" height="16" rx="3" fill="{P["n"]}"/>']
+    for y, row in enumerate(FAV16):
+        x = 0
+        while x < 16:
+            k = row[x]
+            if k == '.':
+                x += 1
+                continue
+            run = 1
+            while x + run < 16 and row[x + run] == k:
+                run += 1
+            out.append(f'<rect x="{x}" y="{y}" width="{run}" height="1" fill="{P[k]}"/>')
+            x += run
+    out.append('</svg>')
+    return ''.join(out)
+
+
 with open(os.path.join(ui, 'favicon.svg'), 'w') as f:
-    f.write(svg(True) + '\n')
+    f.write(svg16() + '\n')
 with open(os.path.join(ui, 'logo.svg'), 'w') as f:
     f.write(svg(False) + '\n')
-print('wrote src/ui/favicon.svg and src/ui/logo.svg')
+print('wrote src/ui/favicon.svg (16 px) and src/ui/logo.svg')

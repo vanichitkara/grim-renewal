@@ -213,7 +213,7 @@ subscribe((e) => {
  */
 export function raiseRevenant(beforeEmit?: (id: string, cancelledOn: string, chargedOn: string) => void): boolean {
   const id = deadIds.pop();
-  const sub = SUBS.find((s) => s.id === id);
+  const sub = [...SUBS, ...MORE_SUBS].find((s) => s.id === id);
   if (!sub) return false;
   // Pretend a month passed: cancelled 30 days ago, charged again today (the user's local dates).
   const day = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

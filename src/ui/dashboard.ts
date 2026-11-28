@@ -94,7 +94,13 @@ export function createDashboard(opts: DashboardOpts = {}) {
   function compute(): void {
     const c = claims();
     rows = subs.map((sub) => {
-      const assessment = sweep.get(sub.id) ?? assessCancellation({ sub, claim: c[sub.id] ? { claimedAt: c[sub.id]! } : null, now: now() });
+      const claimed = c[sub.id];
+      let assessment = sweep.get(sub.id) ?? assessCancellation({ sub, claim: claimed ? { claimedAt: claimed } : null, now: now() });
+      // It came back, then the Reaper cancelled it again: that newer cancel is the evidence now.
+      const done = reaper.get(sub.id) === 'done' ? reaperDoneOn.get(sub.id) : undefined;
+      if (assessment.level === 'came_back' && done && (!assessment.since || done >= assessment.since.slice(0, 10))) {
+        assessment = assessCancellation({ sub, claim: { claimedAt: done }, now: now() });
+      }
       return { sub, assessment, status: statusFor({ reaper: reaper.get(sub.id) ?? 'none', assessment }) };
     });
   }
