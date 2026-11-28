@@ -195,7 +195,7 @@ export function createDashboard(opts: DashboardOpts = {}) {
       // The button that opened the flow may be gone (auto-open after a cancel): land on this card's tombstone button.
       if (!document.activeElement || document.activeElement === document.body) {
         // The card and its List row both carry the button; focus the one that is on screen.
-        const btns = [...document.querySelectorAll<HTMLButtonElement>(`[data-id="${CSS.escape(id)}"] button[data-tomb]`)];
+        const btns = Array.from(document.querySelectorAll<HTMLButtonElement>(`[data-id="${CSS.escape(id)}"] button[data-tomb]`));
         btns.find((b) => b.offsetParent !== null)?.focus();
       }
     });
