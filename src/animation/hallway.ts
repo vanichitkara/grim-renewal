@@ -26,6 +26,7 @@ import {
 } from './layout.ts';
 import type { PageInfo } from './layout.ts';
 import { drawZombieFor } from './zombie.ts';
+import { rotLevel, rotLabel } from './rot.ts';
 import { drawGrave, drawFog, riseFor, upFor, cameraTarget } from './graveyard-scene.ts';
 import type { GraveState, View } from './graveyard-scene.ts';
 import { daysLeft } from '../pipeline/graveyard.ts';
@@ -191,6 +192,7 @@ function makeSlot(sub: Subscription, maxSpent: number): SubSlot {
       },
       tomb: 0,
       status: 'idle',
+      rot: rotLevel(sub),
     },
     queued: false,
   };
@@ -415,8 +417,13 @@ function renderTag(id: string): void {
     (status === 'dead' ? ' is-dead' : '') +
     (status === 'boss' ? ' is-boss' : '');
   // textContent only: merchant names come from email.
+  const rotEl = mk('span', rotLabel(slot.slot.rot ?? 0), 'rot');
+  rotEl.style.color = ['#8fc25a', '#f2b84b', '#c99bff', '#e0574f'][slot.slot.rot ?? 0]!;
+  rotEl.style.marginRight = '0.5em';
+  rotEl.setAttribute('aria-label', `${sub.merchant}, ${rotLabel(slot.slot.rot ?? 0)}`);
   t.replaceChildren(
     mk('b', sub.merchant),
+    rotEl,
     mk('span', money0(spentOf(sub)) + ' eaten', 'amt'),
     mk('span', statusText(slot), 'st'),
   );
@@ -451,8 +458,11 @@ function setStatus(id: string, st: string): void {
   slot.slot.status = st;
   renderTag(id);
   setMachineDisplay(st, slot.sub.merchant);
-  announce(statusText(slot));
+  announce(`${name(slot)}: ${statusText(slot)}`);
 }
+
+/** "StreamFlix Premium, Forgotten": merchant and rot word, for aria text. */
+const name = (s: SubSlot): string => `${s.sub.merchant}, ${rotLabel(s.slot.rot ?? 0)}`;
 
 function setMachineDisplay(st: string, name: string): void {
   const el = document.getElementById('stateName');

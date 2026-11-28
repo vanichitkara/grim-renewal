@@ -4,6 +4,8 @@
  */
 
 import { getSprite, drawFrame, stripRect } from './sprites.ts';
+import { ease } from './ease.ts';
+import { mixHex } from './rot.ts';
 
 const FLOOR = 184;
 
@@ -28,6 +30,8 @@ export interface DoorSlotState {
   z: ZombieState;
   tomb: number;     // 0 = no tombstone, 1 = fully risen
   status: string;
+  /** Rot level 0..3 (rot.ts). Set by hallway.ts; missing = 0. */
+  rot?: number;
 }
 
 /** Torch flicker drawn above a door position. */
@@ -61,6 +65,71 @@ export function drawTorch(
   ctx.fillRect(x - 1, floor - 56 - fy, 3, 6 + fy);
   ctx.fillStyle = '#ffe08a';
   ctx.fillRect(x, floor - 58 - fy, 1, 4);
+}
+
+/** Seconds the boards take to fall once the Reaper opens the door. */
+const BOARD_FALL_S = 0.45;
+/** When each door's boards started to fall (draw time). Once set they never come back. */
+const boardFall = new WeakMap<DoorSlotState, number>();
+
+/** One cobweb: threads fan out from a corner (dx, dy = +1 or -1, into the door), joined by arcs. */
+function drawWeb(ctx: CanvasRenderingContext2D, x: number, y: number, dx: number, dy: number, size: number): void {
+  ctx.fillStyle = '#ece6d6';
+  ctx.globalAlpha = 0.55;
+  const dot = (i: number, j: number) =>
+    ctx.fillRect(x + dx * i - (dx < 0 ? 1 : 0), y + dy * j - (dy < 0 ? 1 : 0), 1, 1);
+  for (let i = 0; i < size; i++) { dot(i, 0); dot(0, i); dot(i, Math.round(i * 0.9)); }
+  // Arcs between the threads.
+  for (let r = 3; r < size; r += 3) {
+    for (let a = 0; a <= r; a++) dot(a, Math.max(0, r - a));
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** Rot decor: dust (1+), cobweb (2+), boards and a deeper web (3). Gone once the slot has a tombstone. */
+function drawRot(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  floor: number,
+  slot: DoorSlotState,
+  t: number,
+): void {
+  const rot = slot.rot ?? 0;
+  if (rot < 1 || slot.tomb > 0) return;
+  // Dust: specks on the lintel and a drift along the floor.
+  ctx.fillStyle = '#a59cbc';
+  ctx.globalAlpha = 0.5;
+  for (let i = 0; i < 10 + rot * 2; i++) ctx.fillRect(x0 - 3 + ((i * 7 + rot) % 38), y0 - 4 + (i % 2), 1, 1);
+  ctx.globalAlpha = 0.35;
+  for (let i = 0; i < 12 + rot * 3; i++) ctx.fillRect(x0 - 3 + ((i * 5) % 38), floor - 1 - (i % 3 === 0 ? 1 : 0), 2, 1);
+  ctx.globalAlpha = 1;
+  if (rot >= 2) drawWeb(ctx, x0, y0, 1, 1, rot >= 3 ? 14 : 9);
+  if (rot < 3) return;
+  drawWeb(ctx, x0 + 34, y0, -1, 1, 9);
+  drawWeb(ctx, x0, floor - 1, 1, -1, 6);
+  // Boards only while the door is shut: the first open frame starts them falling.
+  if (slot.door.open > 0.02 && !boardFall.has(slot)) boardFall.set(slot, t);
+  const t0 = boardFall.get(slot);
+  const p = t0 === undefined ? 0 : Math.min(1, Math.max(0, (t - t0) / BOARD_FALL_S));
+  if (p >= 1) return;
+  const drop = Math.round(ease['in']!(p) * 40);
+  ctx.globalAlpha = 1 - p;
+  const wood = mixHex('#f2b84b', '#120e1c', 0.72);
+  const lit = mixHex('#f2b84b', '#120e1c', 0.58);
+  for (const [yA, yB] of [[10, 40], [46, 16]] as const) {
+    for (let i = -2; i < 36; i++) {
+      const y = y0 + Math.round(yA + ((yB - yA) * (i + 2)) / 38) + drop;
+      ctx.fillStyle = wood;
+      ctx.fillRect(x0 + i, y, 1, 5);
+      ctx.fillStyle = lit;
+      ctx.fillRect(x0 + i, y, 1, 1);
+    }
+    ctx.fillStyle = '#a59cbc';
+    ctx.fillRect(x0 + 1, y0 + yA + 2 + drop, 1, 1);
+    ctx.fillRect(x0 + 31, y0 + yB + 2 + drop, 1, 1);
+  }
+  ctx.globalAlpha = 1;
 }
 
 /**
@@ -136,6 +205,8 @@ export function drawDoor(
     ctx.fillRect(px, y0, 1, 58);
   }
   }
+
+  drawRot(ctx, x0, y0, floor, slot, t);
 
   // Tombstone (rises after kill)
   if (tomb > 0) {
