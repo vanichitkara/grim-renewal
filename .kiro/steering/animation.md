@@ -49,7 +49,7 @@ nine below; `.kiro/hooks/palette-guard.json` checks every newly added line.
 ## Camera Shake
 - Maximum shake offset: 5 px.
 - Decay rate: 8 units/second.
-- Only on: zombie hit flash, boss door roar.
+- Only on: zombie hit flash, boss door roar, revenant burst (treated as the boss-roar class: one shake, max 5 px).
 - Skipped when `prefers-reduced-motion` is true.
 
 ## Particles

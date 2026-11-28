@@ -75,6 +75,9 @@ h1 { font-family: var(--brand); font-weight: 700; font-size: clamp(26px, 4vw, 38
 .tag.is-converted .st, .tag.is-soon .st { color: var(--blood); }
 .tag.is-converted { background: rgba(18, 14, 28, 0.82); border-radius: 3px; padding: 2px 3px; }
 .float.bad { color: var(--blood); }
+.tag.fight-tag { width: auto; transform: translate(-50%, -100%); z-index: 3; }
+.fight-tag button { pointer-events: auto; background: var(--blood); color: var(--bone); border: 1px solid var(--spirit); border-radius: 3px; padding: 2px 8px; font: inherit; cursor: pointer; text-shadow: none; }
+.fight-tag button:focus-visible { outline: 2px solid var(--coin); outline-offset: 2px; }
 .clock { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .today { font-family: var(--display); font-size: 18px; }
 .today small { display: block; font-family: var(--body); font-size: 13px; color: var(--mist); }
@@ -412,7 +415,7 @@ h1 .home-link:focus-visible, .site-foot a:focus-visible { outline: 2px solid var
 <div id="ghostLive" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
 <script type="module">
-import { initHallway, setCancelHandler, onHordeChange, setView, advanceDay, tune, celebrateVerified, setSlotLabel } from '../animation/hallway.ts';
+import { initHallway, setCancelHandler, onHordeChange, setView, advanceDay, tune, celebrateVerified, setSlotLabel, setFightHandler, settleRevenant } from '../animation/hallway.ts';
 import { SUBS, CONFIGS, TRIALS, TRIAL_CONFIGS, MORE_SUBS, MORE_CONFIGS, DEMO_CLAIMS, fakeCancel } from './demo-data.ts';
 import { createDashboard } from './dashboard.ts';
 import { showConsentBanner } from './consent-banner.ts';
@@ -491,7 +494,9 @@ const dashboard = createDashboard({
   extraClaims: isDemoPage ? DEMO_CLAIMS : {},
   onVerified: (id) => celebrateVerified(id),
   onStatus: (id, label) => setSlotLabel(id, label),
+  onDisputeSent: (id) => { void settleRevenant(id); },
 });
+setFightHandler((id) => dashboard.openKit(id, { dispute: true }));
 
 // ── Graveyard: trials counting down; Revenant badges ────────────────────────
 const deadIds = new Set();
@@ -674,7 +679,7 @@ subscribe((e) => {
   if (!('subscriptionId' in e)) return;
   const el = cardEls.get(e.subscriptionId);
   const reaperState = { approved: 'started', cancel_start: 'started', cancel_ok: 'done', cancel_fail: 'failed', boss_resolved: 'done', revenant: 'came_back' }[e.kind];
-  if (reaperState) dashboard.setReaper(e.subscriptionId, reaperState);
+  if (reaperState) dashboard.setReaper(e.subscriptionId, reaperState, e.kind === 'revenant' ? e.newChargeDate : undefined);
   if (e.kind === 'revenant') {
     markRevenant(e.subscriptionId);
     const s = allSubs.find(x => x.id === e.subscriptionId);

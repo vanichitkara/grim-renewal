@@ -6,6 +6,7 @@
 import { getSprite, drawFrame, stripRect } from './sprites.ts';
 import { ease } from './ease.ts';
 import { mixHex } from './rot.ts';
+import { crackJitter } from './revenant-fx.ts';
 
 const FLOOR = 184;
 
@@ -32,6 +33,10 @@ export interface DoorSlotState {
   status: string;
   /** Rot level 0..3 (rot.ts). Set by hallway.ts; missing = 0. */
   rot?: number;
+  /** Revenant: tombstone crack progress 0..1 (revenant-fx.ts). Missing = 0. */
+  crack?: number;
+  /** Revenant: red eyes and a spirit glow until the user marks the dispute sent. */
+  revenant?: boolean;
 }
 
 /** Torch flicker drawn above a door position. */
@@ -211,7 +216,8 @@ export function drawDoor(
   // Tombstone (rises after kill)
   if (tomb > 0) {
     const h = Math.round(16 * tomb);
-    const tx = cx - 7;
+    const crack = slot.crack ?? 0;
+    const tx = cx - 7 + (crack > 0 ? crackJitter(crack, false) : 0);
     const ty = floor - h;
     if (tombS) {
       // Rises out of the floor: top h rows, bottom clipped at the floor line
@@ -229,6 +235,12 @@ export function drawDoor(
       ctx.fillRect(tx + 6, ty + 4, 2, 8);
       ctx.fillRect(tx + 4, ty + 6, 6, 2);
     }
+    }
+    if (crack > 0 && h > 6) {
+      // Red crack down the stone, longer as it breaks.
+      ctx.fillStyle = '#e0574f';
+      const n = Math.round(h * 0.7 * crack);
+      for (let k = 0; k < n; k++) ctx.fillRect(tx + 7 + (k % 4 < 2 ? 0 : 1), ty + 2 + k, 1, 1);
     }
   }
 }

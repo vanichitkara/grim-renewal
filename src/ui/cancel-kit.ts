@@ -48,6 +48,14 @@ export interface KitInput {
   claimedOn?: string | null;
   /** Called after the claim is saved; returns the new status to show. */
   onClaimed?: (iso: string) => Status | void;
+  /** Open straight on this tab (the Revenant "Fight back" button uses 'dispute'). Showing it also adds the tab. */
+  startTab?: 'dispute';
+  /** ISO day the Reaper finished the cancel, used by the letter when the user never typed a date. */
+  cancelledOn?: string | null;
+  /** ISO day of the new charge, used by the letter when the assessment has no date. Never invented. */
+  newChargeDate?: string | null;
+  /** The user pressed "I sent it" on the dispute tab. */
+  onDisputeSent?: () => void;
 }
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -93,6 +101,16 @@ function textBox(text: string, label: string): HTMLTextAreaElement {
   t.rows = Math.min(14, text.split("\n").length + 3);
   t.setAttribute('aria-label', label);
   return t;
+}
+
+/**
+ * Which tabs show and which opens first. Pure. The dispute tab shows when a charge came back
+ * or the caller asks for it by name (Revenant "Fight back"); a named tab opens first.
+ */
+export function kitTabs(order: readonly string[], statusWord: string, first: string, startTab?: 'dispute'): { tabs: string[]; first: string; dispute: boolean } {
+  const dispute = statusWord === 'Came back' || startTab === 'dispute';
+  const tabs = dispute ? [...order, 'dispute'] : [...order];
+  return { tabs, first: startTab && tabs.includes(startTab) ? startTab : first, dispute };
 }
 
 export async function openCancelKit(input: KitInput, deps: KitDeps = defaultDeps): Promise<void> {
@@ -149,9 +167,9 @@ export async function openCancelKit(input: KitInput, deps: KitDeps = defaultDeps
   if (choice.source !== 'unknown') why.append(el('span', 'kit-src', ` Source: ${choice.source}.`));
 
   // ── Tabs ───────────────────────────────────────────────────────────────
-  const tabs: string[] = [...choice.order];
-  const showDispute = input.status.word === 'Came back';
-  if (showDispute) tabs.push('dispute');
+  const plan = kitTabs(choice.order, input.status.word, choice.first, input.startTab);
+  const tabs = plan.tabs;
+  const showDispute = plan.dispute;
   const list = el('div', 'kit-tabs');
   list.setAttribute('role', 'tablist');
   list.setAttribute('aria-label', 'Ways to cancel');
@@ -219,13 +237,26 @@ export async function openCancelKit(input: KitInput, deps: KitDeps = defaultDeps
     const perCharge = sub.monthlyAmount * (sub.billingCycle === 'annual' ? 12 : 1);
     const letter = disputeLetter({
       merchant: sub.merchant,
-      cancelledOn: input.claimedOn ?? null,
-      newChargeDate: input.assessment.level === 'came_back' ? input.assessment.since ?? null : null,
+      cancelledOn: input.claimedOn ?? input.cancelledOn ?? null,
+      newChargeDate: (input.assessment.level === 'came_back' ? input.assessment.since : null) ?? input.newChargeDate ?? null,
       amountText: formatMoney(perCharge, sub.currency),
     });
     const d = el('div');
     const lbox = textBox(letter, 'Dispute letter');
-    d.append(el('p', '', 'A charge appeared after you cancelled. Ask the company to refund it first. If they do not, send this to your card issuer.'), lbox, copyRow(letter, lbox, 'Copy letter'));
+    d.append(el('p', '', 'A charge appeared after you cancelled. Ask the company to refund it first. If they do not, send this to your card issuer.'), lbox);
+    const row = el('div', 'btnrow');
+    row.append(copyRow(letter, lbox, 'Copy letter'));
+    if (input.onDisputeSent) {
+      const sent = el('button', '', 'I sent it');
+      sent.type = 'button'; sent.id = 'kit-dispute-sent';
+      sent.addEventListener('click', () => {
+        sent.disabled = true;
+        input.onDisputeSent?.();
+        live.textContent = 'Marked as sent. The charge is back in its grave.';
+      });
+      row.append(sent);
+    }
+    d.append(row);
     parts['dispute'] = d;
   }
 
@@ -247,7 +278,8 @@ export async function openCancelKit(input: KitInput, deps: KitDeps = defaultDeps
     panels.set(name, p);
   });
   body.append(list, ...tabs.map((t) => panels.get(t)!));
-  select(choice.first);
+  const firstTab = plan.first;
+  select(firstTab);
 
   // ── I cancelled it → What worked? ──────────────────────────────────────
   const done = el('section', 'kit-done');
@@ -323,5 +355,5 @@ export async function openCancelKit(input: KitInput, deps: KitDeps = defaultDeps
   } else {
     showClaimForm();
   }
-  btns.get(choice.first as Tab)?.focus();
+  btns.get(firstTab as Tab)?.focus();
 }

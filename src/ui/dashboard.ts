@@ -25,6 +25,8 @@ export interface DashboardOpts {
   onVerified?: (id: string) => void;
   /** Tells the scene the status word for a slot, so the scene, the cards and the List agree. */
   onStatus?: (id: string, label: string | null) => void;
+  /** The user pressed "I sent it" on the dispute tab: the scene settles the revenant. */
+  onDisputeSent?: (id: string) => void;
   /** Demo mode remembers nothing between visits. */
   remember?: boolean;
   now?: () => Date;
@@ -65,6 +67,10 @@ export function createDashboard(opts: DashboardOpts = {}) {
   let lastListSig = '';
   /** ISO day the Reaper finished each cancel, for the tombstone's date. */
   const reaperDoneOn = new Map<string, string>();
+  /** ISO day of the charge that came back (from the revenant event). Never invented. */
+  const newChargeOn = new Map<string, string>();
+  /** Subs whose dispute the user marked sent. Shown on the scene tag. */
+  const disputed = new Set<string>();
   /** A tombstone exists once the cancel is done or claimed. */
   const hasGrave = (word: string): boolean => word === 'Verified' || word === 'Waiting to verify';
 
@@ -108,7 +114,7 @@ export function createDashboard(opts: DashboardOpts = {}) {
       if (!st || !line) return;
       line.textContent = '';
       line.append(mk('b', '', st.word));
-      opts.onStatus?.(card.dataset['id']!, sceneLabel(st));
+      opts.onStatus?.(card.dataset['id']!, disputed.has(card.dataset['id']!) ? 'Dispute sent' : sceneLabel(st));
       // The detail often starts with the same word ("Verified: no charge seen..."). Say it once.
       const detail = st.detail && !st.detail.toLowerCase().startsWith(st.word.toLowerCase()) ? st.detail : st.detail?.replace(/^[A-Za-z ]+:\s*/, '');
       if (detail) line.append(` · ${detail}`);
@@ -221,7 +227,7 @@ export function createDashboard(opts: DashboardOpts = {}) {
     celebrate();
   }
 
-  function openKit(id: string): void {
+  function openKit(id: string, o: { dispute?: boolean } = {}): void {
     const sub = subs.find((s) => s.id === id) ?? trials.find((t) => t.sub.id === id)?.sub;
     if (!sub) return;
     let row = rows.find((r) => r.sub.id === id);
@@ -233,6 +239,10 @@ export function createDashboard(opts: DashboardOpts = {}) {
     void openCancelKit({
       sub, status: row.status, assessment: row.assessment, claimedOn,
       onClaimed: () => { sweep.delete(id); refresh(); return statusOf(id); },
+      ...(o.dispute ? { startTab: 'dispute' as const } : {}),
+      cancelledOn: reaperDoneOn.get(id) ?? null,
+      newChargeDate: newChargeOn.get(id) ?? null,
+      onDisputeSent: () => { disputed.add(id); reaper.set(id, 'done'); refresh(); opts.onDisputeSent?.(id); },
     }, kitDeps);
   }
 
@@ -250,7 +260,7 @@ export function createDashboard(opts: DashboardOpts = {}) {
   return {
     /** The scene reports its subscriptions and trials here. */
     setData(s: Subscription[], t: TrialRow[]): void { subs = s; trials = t; refresh(); },
-    setReaper(id: string, st: ReaperState): void { reaper.set(id, st); if (st === 'done') reaperDoneOn.set(id, now().toISOString().slice(0, 10)); refresh(); },
+    setReaper(id: string, st: ReaperState, newChargeDate?: string): void { reaper.set(id, st); if (st === 'came_back') { disputed.delete(id); if (newChargeDate) newChargeOn.set(id, newChargeDate.slice(0, 10)); } if (st === 'done') reaperDoneOn.set(id, now().toISOString().slice(0, 10)); refresh(); },
     /** After a scan: assessments from sweepForChanges win over a fresh calculation. */
     setSweep(results: readonly SweepResult[]): void { sweep = new Map(results.map((r) => [r.id, r.assessment])); refresh(); },
     statusOf, openKit, openTombstone, remind, refresh, setView,

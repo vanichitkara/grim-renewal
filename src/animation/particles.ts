@@ -75,12 +75,12 @@ export function spawnCoins(
 }
 
 /** Dirt thrown up from a grave. Bounces like coins. */
-export function spawnDirt(particles: Particle[], cx: number, reduceMotion: boolean): void {
+export function spawnDirt(particles: Particle[], cx: number, reduceMotion: boolean, floorY = FLOOR): void {
   const n = reduceMotion ? 6 : 22;
   for (let k = 0; k < n; k++) {
     particles.push({
       x: cx + (Math.random() - 0.5) * 20,
-      y: FLOOR - 4,
+      y: floorY - 4,
       vx: (Math.random() - 0.5) * 70,
       vy: -40 - Math.random() * 70,
       g: 260,
@@ -90,6 +90,7 @@ export function spawnDirt(particles: Particle[], cx: number, reduceMotion: boole
       color: Math.random() < 0.5 ? '#4d3828' : '#3b2a1f',
       kind: 'dirt',
       bounced: false,
+      floorY,
     });
   }
 }

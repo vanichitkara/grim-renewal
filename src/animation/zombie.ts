@@ -141,6 +141,16 @@ function drawFlies(ctx: CanvasRenderingContext2D, t: number, cx: number): void {
   }
 }
 
+/** Revenant: a soft --spirit halo behind the body. Pulses slowly; a still glow under reduced motion. */
+function drawSpiritGlow(ctx: CanvasRenderingContext2D, t: number): void {
+  const a = 0.38 + (reduced() ? 0 : 0.12 * Math.sin(t * 4));
+  const g = ctx.createRadialGradient(0, -20, 3, 0, -20, 26);
+  g.addColorStop(0, `rgba(201,155,255,${a})`);
+  g.addColorStop(1, 'rgba(201,155,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(-28, -48, 56, 56);
+}
+
 function hex(c: string): [number, number, number] {
   const n = parseInt(c.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
@@ -184,12 +194,13 @@ export function drawZombieFor(
   ctx.translate(cx + 2 - z.out * (pose.slide ?? 9), pose.y ?? FLOOR);
   ctx.scale(sc, sc * (1 - 0.35 * z.dissolve));
   ctx.rotate(Math.sin(t * 2.2 + cx) * 0.035 * (1 + forgotten));
+  if (slot.revenant) drawSpiritGlow(ctx, t);
 
   const flashColor = z.hit > 0.4 ? '#ffffff' : null;
 
   const sheet = getSprite('zombie_idle');
   if (sheet) {
-    const eye = config.phoneOnly && slot.status === 'boss' ? '#ff4040' : '#f5e663';
+    const eye = slot.revenant ? '#e0574f' : config.phoneOnly && slot.status === 'boss' ? '#e0574f' : '#f2b84b';
     const img = tintedZombie(sheet, shirt, rot, eye, flashColor !== null);
     if (img) {
       ctx.imageSmoothingEnabled = false;
@@ -236,7 +247,7 @@ export function drawZombieFor(
 
   // Eyes — red when boss/phone-only
   const eye =
-    config.phoneOnly && slot.status === 'boss' ? '#ff4040' : '#f5e663';
+    slot.revenant ? '#e0574f' : config.phoneOnly && slot.status === 'boss' ? '#e0574f' : '#f2b84b';
   fill(-4, -33, 2, 2, eye);
   fill(1, -33, 2, 2, eye);
 

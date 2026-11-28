@@ -44,6 +44,7 @@ import {
   drawParticles,
 } from './particles.ts';
 import type { Particle } from './particles.ts';
+import { revenantPlan } from './revenant-fx.ts';
 import { sfx, setMuted, isMuted, unlockAudio, onSoundChange } from './sound.ts';
 
 // Canvas constants — 480×220, never scaled on the element itself.
@@ -392,7 +393,7 @@ function statusText(slot: SubSlot): string {
   const { sub, slot: { status } } = slot;
   const rest = restingLabel.get(sub.id);
   // At rest, or after a result, the app's words win. Action words ("Knock, knock") stay the scene's.
-  if (rest && (status === 'idle' || status === 'dead' || status === 'boss')) return rest;
+  if (rest && (status === 'idle' || status === 'dead' || status === 'boss' || status === 'revenant')) return rest;
   switch (status) {
     case 'queued':     return 'Reaper on the way';
     case 'walking':    return 'Reaper approaching';
@@ -402,6 +403,7 @@ function statusText(slot: SubSlot): string {
     case 'reaping':    return 'Reaping';
     // No money here: savings count only when the evidence rules say so (the header shows them).
     case 'dead':       return 'Cancel sent. Waiting to verify';
+    case 'revenant':   return 'Came back: charged again';
     case 'boss':       return 'Phone-only. Reaper fled.';
     default:           return 'Subscription active';
   }
@@ -857,8 +859,38 @@ async function finishBoss(id: string): Promise<void> {
   await kill(id);
 }
 
+/** Called with the subscription id when the user presses "Fight back" over a revenant. */
+let fightHandler: ((id: string) => void) | null = null;
+export function setFightHandler(fn: ((id: string) => void) | null): void {
+  fightHandler = fn;
+}
+
+/** The "Fight back" button sits over the slot as a tag, so it follows the camera and the page. */
+function showFight(id: string, on: boolean): void {
+  wrapEl.querySelectorAll(`.fight-tag[data-id="${CSS.escape(id)}"]`).forEach((n) => n.remove());
+  const i = slotIndex(id);
+  if (!on || i < 0) return;
+  const pos = slotPos(i);
+  const t = document.createElement('div');
+  t.className = 'tag fight-tag';
+  t.dataset['id'] = id;
+  t.dataset['x'] = String(pos.cx);
+  t.dataset['page'] = String(pos.page);
+  t.style.top = ((pos.feetY - 6) / H * 100) + '%';
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = 'Fight back';
+  b.setAttribute('aria-label', `Fight back: open the dispute letter for ${slots[i]!.sub.merchant}`);
+  b.addEventListener('click', () => fightHandler?.(id));
+  t.appendChild(b);
+  wrapEl.appendChild(t);
+  positionTags();
+}
+
 /**
- * A charge came back: the tombstone sinks, the door opens, the zombie rises again (either floor).
+ * A charge came back (event 'revenant'): the tombstone cracks and sinks, the door bursts open,
+ * the zombie rises red-eyed with a spirit glow, one shake and a puff of dirt (none when reduced).
+ * It stays a revenant, with a Fight back button, until settleRevenant(id).
  */
 async function riseAgain(id: string): Promise<void> {
   const i = slotIndex(id);
@@ -866,25 +898,52 @@ async function riseAgain(id: string): Promise<void> {
   if (!s || s.slot.status !== 'dead') return;
   const { slot, sub } = s;
   const z = slot.z as unknown as Record<string, number>;
+  const plan = revenantPlan(reduceMotion);
+  const pos = slotPos(i);
   paceMul = 1;
   await showSlotPage(i);
   setStatus(id, 'opening');
-  await tw(slot as unknown as Record<string, number>, 'tomb', 0, 300, ease.in);
+  slot.crack = 0;
+  await tw(slot as unknown as Record<string, number>, 'crack', 1, plan.crack, ease.out);
+  await tw(slot as unknown as Record<string, number>, 'tomb', 0, 250, ease.in);
+  slot.crack = 0;
   sfx.creak();
-  await tw(slot.door as unknown as Record<string, number>, 'open', 1, 380);
+  await tw(slot.door as unknown as Record<string, number>, 'open', 1, plan.open);
   z['dissolve'] = 0;
   z['hit'] = 0;
   z['out'] = 0;
+  slot.revenant = true;
   slot.z.alive = true;
-  sfx.growl();
-  await tw(z, 'out', 1, 420, ease.out);
-  await tw(z, 'grow', 1.3, 200, ease.back);
-  await tw(z, 'grow', 1, 260);
-  bubble('It came back.');
-  announce(`${sub.merchant} came back from the dead.`);
-  await waitMs(900);
+  sfx.roar();
+  if (plan.shake) cam.s = plan.shake;
+  if (plan.dirt) spawnDirt(particles, pos.cx, reduceMotion, pos.feetY);
+  setStatus(id, 'revenant');
+  bubble("You cancelled me? I\u2019m back.");
+  announce(`${sub.merchant} came back from the dead. You can fight back.`);
+  await tw(z, 'out', 1, plan.rise, ease.out);
+  await tw(z, 'grow', 1.3, plan.pulseUp, ease.back);
+  await tw(z, 'grow', 1, plan.pulseDown);
+  await waitMs(plan.hold);
   bubble(null);
-  setStatus(id, 'idle');
+  showFight(id, true);
+  notify();
+}
+
+/** The dispute was sent: the revenant goes back to a quiet grave. Interruptible like every tween. */
+export async function settleRevenant(id: string): Promise<void> {
+  const i = slotIndex(id);
+  const s = slots[i];
+  if (!s || s.slot.status !== 'revenant') return;
+  const { slot } = s;
+  const z = slot.z as unknown as Record<string, number>;
+  showFight(id, false);
+  slot.revenant = false;
+  await tw(z, 'out', 0, 350, ease.in);
+  await tw(slot.door as unknown as Record<string, number>, 'open', 0, 320);
+  slot.z.alive = false;
+  await tw(slot as unknown as Record<string, number>, 'tomb', 1, 300, ease.back);
+  setStatus(id, 'dead');
+  announce(`${s.sub.merchant}: dispute sent. Back in the grave.`);
   notify();
 }
 
