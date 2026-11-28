@@ -87,7 +87,7 @@ export function disputeLetter(i: DisputeInput): string {
     '',
     `I am disputing a charge${amount} from ${m}${charge}.`,
     `I cancelled this subscription${cancelled}, so this charge was not authorised.`,
-    'I asked the merchant to stop charging me and they did not.',
+    '[If you already asked the merchant for a refund: I asked the merchant to refund it and they did not.]',
     '',
     'Please reverse the charge and tell me what else you need from me.',
     '',

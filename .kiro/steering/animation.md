@@ -31,6 +31,7 @@ Use only the named easings from `src/animation/ease.ts`:
 - Every animation step must be interruptible (tween can be cancelled mid-flight).
 
 ## Color Palette (never hardcode outside these)
+A see-through version of one of these (for example `rgba(18,14,28,0.85)` for a dimmed `--night` overlay) is allowed.
 Sprite shading drawn before the palette guard hook existed uses extra shades of these colors. New code uses only the
 nine below; `.kiro/hooks/palette-guard.json` checks every newly added line.
 ```
@@ -48,7 +49,7 @@ nine below; `.kiro/hooks/palette-guard.json` checks every newly added line.
 ## Camera Shake
 - Maximum shake offset: 5 px.
 - Decay rate: 8 units/second.
-- Only on: zombie hit flash, boss door roar.
+- Only on: zombie hit flash, boss door roar, revenant burst (treated as the boss-roar class: one shake, max 5 px).
 - Skipped when `prefers-reduced-motion` is true.
 
 ## Particles

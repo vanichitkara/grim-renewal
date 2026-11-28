@@ -211,12 +211,18 @@ subscribe((e) => {
  * Scripted revenant: the most recently cancelled demo sub gets a fresh charge.
  * Goes through the real detect/emit path. Returns false if nothing is dead yet.
  */
-export function raiseRevenant(): boolean {
+export function raiseRevenant(beforeEmit?: (id: string, cancelledOn: string, chargedOn: string) => void): boolean {
   const id = deadIds.pop();
-  const sub = SUBS.find((s) => s.id === id);
+  const sub = [...SUBS, ...MORE_SUBS].find((s) => s.id === id);
   if (!sub) return false;
-  const prev = { ...sub, state: 'dead' as const, stateChangedAt: '2026-01-01T00:00:00Z' };
-  const scanned = { ...sub, lastChargeDate: new Date().toISOString() };
+  // Pretend a month passed: cancelled 30 days ago, charged again today (the user's local dates).
+  const day = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const now = new Date();
+  const cancelledOn = day(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30));
+  const chargedOn = day(now);
+  beforeEmit?.(sub.id, cancelledOn, chargedOn);
+  const prev = { ...sub, state: 'dead' as const, stateChangedAt: `${cancelledOn}T00:00:00` };
+  const scanned = { ...sub, lastChargeDate: `${chargedOn}T12:00:00` };
   return emitRevenants([prev], [scanned]).length > 0;
 }
 

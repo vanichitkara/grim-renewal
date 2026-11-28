@@ -1,4 +1,4 @@
-# 💀 Grim Renewal
+# <img src="src/ui/logo.svg" alt="" width="40" height="40"> Grim Renewal
 
 > Make sure the dead stay dead.
 

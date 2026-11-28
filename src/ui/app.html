@@ -8,7 +8,7 @@
 <title>Grim Renewal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Metal+Mania&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <style>
 /* Grim Renewal — TypeScript module build */
 :root {
@@ -22,8 +22,8 @@
   --blood:  #e0574f;
   --spirit: #c99bff;
   /* Readability first: Atkinson Hyperlegible keeps look-alike letters apart (I l 1, O 0, rn m).
-     The pixel face is kept for the logo only (--brand). */
-  --brand:   "Pixelify Sans", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+     Metal Mania is for the logo only (--brand): spooky, and its G never reads as an O. */
+  --brand:   "Metal Mania", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
   --display: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
   --body:    "Atkinson Hyperlegible", system-ui, sans-serif;
   color-scheme: dark;
@@ -51,7 +51,7 @@ body {
   gap: 20px;
 }
 header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; }
-h1 { font-family: var(--brand); font-weight: 700; font-size: clamp(26px, 4vw, 38px); margin: 0; letter-spacing: 0.5px; text-wrap: balance; }
+h1 { font-family: var(--brand); font-weight: 400; font-size: clamp(26px, 4vw, 38px); margin: 0; letter-spacing: 0.5px; text-wrap: balance; }
 .tagline { color: var(--mist); margin: 0; max-width: 60ch; }
 .proto { font-family: var(--display); font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--coin); border: 1px solid var(--stone); padding: 3px 8px; border-radius: 3px; white-space: nowrap; }
 
@@ -75,6 +75,9 @@ h1 { font-family: var(--brand); font-weight: 700; font-size: clamp(26px, 4vw, 38
 .tag.is-converted .st, .tag.is-soon .st { color: var(--blood); }
 .tag.is-converted { background: rgba(18, 14, 28, 0.82); border-radius: 3px; padding: 2px 3px; }
 .float.bad { color: var(--blood); }
+.tag.fight-tag { width: auto; transform: translate(-50%, -100%); z-index: 3; }
+.fight-tag button { pointer-events: auto; background: var(--blood); color: var(--bone); border: 1px solid var(--spirit); border-radius: 3px; padding: 2px 8px; font: inherit; cursor: pointer; text-shadow: none; }
+.fight-tag button:focus-visible { outline: 2px solid var(--coin); outline-offset: 2px; }
 .clock { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .today { font-family: var(--display); font-size: 18px; }
 .today small { display: block; font-family: var(--body); font-size: 13px; color: var(--mist); }
@@ -231,13 +234,15 @@ body.locked .proto, body.locked #bridgeChip, body.locked #scanStatus, body.locke
 .gate button { font-size: 16px; padding: 12px 22px; }
 
 /* Title goes home; footer for the open app (hidden while locked) */
-h1 .home-link { color: inherit; text-decoration: none; }
+h1 .home-link { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 10px; }
+.mark { image-rendering: pixelated; flex: none; }
+h1 .mark { width: 1.15em; height: 1.15em; }
 h1 .home-link:hover { color: var(--coin); }
 .site-foot { border-top: 2px solid var(--stone); margin-top: 24px; padding: 24px 0 32px; color: var(--mist); text-align: center; display: grid; gap: 6px; }
 .site-foot p { margin: 0; }
 .site-foot a, .site-foot .linklike { color: var(--mist); margin: 0 6px; }
 .site-foot a:hover, .site-foot .linklike:hover { color: var(--coin); }
-.foot-brand { font-family: var(--brand); font-weight: 700; font-size: 20px; color: var(--bone) !important; text-decoration: none; }
+.foot-brand { font-family: var(--brand); font-weight: 400; font-size: 20px; color: var(--bone) !important; text-decoration: none; }
 .linklike { background: none; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; letter-spacing: 0; }
 body.locked .site-foot { display: none; }
 h1 .home-link:focus-visible, .site-foot a:focus-visible { outline: 2px solid var(--coin); outline-offset: 2px; }
@@ -277,7 +282,7 @@ h1 .home-link:focus-visible, .site-foot a:focus-visible { outline: 2px solid var
 <div class="wrap">
   <header>
     <div>
-      <h1><a class="home-link" href="./" title="Back to the home page">💀 Grim Renewal</a></h1>
+      <h1><a class="home-link" href="./" title="Back to the home page"><img class="mark" src="./logo.svg" alt="" width="40" height="40">Grim Renewal</a></h1>
       <p class="tagline">Make sure the dead stay dead. Every forgotten subscription is a zombie. The Reaper goes knocking — and waits for the result before swinging.</p>
     </div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -401,7 +406,7 @@ h1 .home-link:focus-visible, .site-foot a:focus-visible { outline: 2px solid var
   </details>
 
   <footer class="site-foot" aria-label="Site">
-    <a class="foot-brand" href="./">Grim Renewal</a>
+    <a class="foot-brand" href="./"><img class="mark" src="./logo.svg" alt="" width="28" height="28" style="vertical-align:middle;margin-right:8px">Grim Renewal</a>
     <p>Make sure the dead stay dead.</p>
     <p><a href="./">Home</a> · <a href="./#privacy">Privacy</a> · <button type="button" class="linklike" id="footSettings">Settings</button></p>
   </footer>
@@ -412,7 +417,7 @@ h1 .home-link:focus-visible, .site-foot a:focus-visible { outline: 2px solid var
 <div id="ghostLive" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
 <script type="module">
-import { initHallway, setCancelHandler, onHordeChange, setView, advanceDay, tune, celebrateVerified, setSlotLabel } from '../animation/hallway.ts';
+import { initHallway, setCancelHandler, onHordeChange, setView, advanceDay, tune, celebrateVerified, setSlotLabel, setFightHandler, settleRevenant } from '../animation/hallway.ts';
 import { SUBS, CONFIGS, TRIALS, TRIAL_CONFIGS, MORE_SUBS, MORE_CONFIGS, DEMO_CLAIMS, fakeCancel } from './demo-data.ts';
 import { createDashboard } from './dashboard.ts';
 import { showConsentBanner } from './consent-banner.ts';
@@ -491,7 +496,9 @@ const dashboard = createDashboard({
   extraClaims: isDemoPage ? DEMO_CLAIMS : {},
   onVerified: (id) => celebrateVerified(id),
   onStatus: (id, label) => setSlotLabel(id, label),
+  onDisputeSent: (id) => { void settleRevenant(id); },
 });
+setFightHandler((id) => dashboard.openKit(id, { dispute: true }));
 
 // ── Graveyard: trials counting down; Revenant badges ────────────────────────
 const deadIds = new Set();
@@ -586,6 +593,7 @@ function markRevenant(id) {
 // textContent only: merchant names come from email.
 const cardEls = new Map();
 const approvedIds = new Set();
+const tombShown = new Set();
 let visibleSubs = [];
 
 function buildCard(s) {
@@ -673,7 +681,7 @@ subscribe((e) => {
   if (!('subscriptionId' in e)) return;
   const el = cardEls.get(e.subscriptionId);
   const reaperState = { approved: 'started', cancel_start: 'started', cancel_ok: 'done', cancel_fail: 'failed', boss_resolved: 'done', revenant: 'came_back' }[e.kind];
-  if (reaperState) dashboard.setReaper(e.subscriptionId, reaperState);
+  if (reaperState) dashboard.setReaper(e.subscriptionId, reaperState, e.kind === 'revenant' ? e.newChargeDate : undefined);
   if (e.kind === 'revenant') {
     markRevenant(e.subscriptionId);
     const s = allSubs.find(x => x.id === e.subscriptionId);
@@ -687,6 +695,13 @@ subscribe((e) => {
     if (el) {
       el.classList.add('dead');
       el.querySelector('button').textContent = 'Cancelled';
+    }
+    // Demo: open the grave picture once, after the kill has played. Never over another dialog.
+    if (isDemoPage && !tombShown.has(e.subscriptionId)) {
+      tombShown.add(e.subscriptionId);
+      setTimeout(() => {
+        if (!document.querySelector('[role="dialog"][aria-modal="true"]')) void dashboard.openTombstone(e.subscriptionId);
+      }, 3500);
     }
   }
 });
@@ -868,7 +883,8 @@ if (oauthToken) {
     if (qs.has('debug') || qs.has('demo')) {
       rev.hidden = false;
       rev.addEventListener('click', () => {
-        if (!raiseRevenant()) announceGraveyard('Cancel a subscription first, then a charge can come back.');
+        // A month later: the dispute letter shows the cancel date 30 days back and today's charge.
+        if (!raiseRevenant((id, cancelledOn) => dashboard.setCancelledOn(id, cancelledOn))) announceGraveyard('Cancel a subscription first, then a charge can come back.');
       });
     }
     document.getElementById('connectGmail')?.addEventListener('click', signIn);

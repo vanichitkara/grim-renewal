@@ -61,6 +61,10 @@ describe('palette guard (animation.md)', () => {
       expect(pal([line]).length, line).toBeGreaterThan(0);
     }
   });
+  it('allows a see-through palette colour, not a see-through other colour', () => {
+    expect(pal(["overlay.style.background = 'rgba(18,14,28,0.85)';"])).toEqual([]);
+    expect(pal(["c = 'rgba(10, 20, 30, 0.5)';"]).length).toBeGreaterThan(0);
+  });
   it('allows palette colours in any case', () => {
     expect(pal(["ctx.fillStyle = '#F2B84B';", "c = '#120e1c';", '// #ff00ff in a comment'])).toEqual([]);
   });

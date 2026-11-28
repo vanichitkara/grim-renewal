@@ -14,6 +14,7 @@ import { makeIcs } from '../kit/ics.ts';
 import { loadCelebrated, markCelebrated } from '../kit/last-scan.ts';
 import { openCancelKit, defaultDeps } from './cancel-kit.ts';
 import type { KitDeps } from './cancel-kit.ts';
+import { buildTombstone, openTombstoneDialog } from './tombstone-card.ts';
 
 export interface TrialRow { sub: Subscription; days: number; status: string }
 
@@ -24,6 +25,8 @@ export interface DashboardOpts {
   onVerified?: (id: string) => void;
   /** Tells the scene the status word for a slot, so the scene, the cards and the List agree. */
   onStatus?: (id: string, label: string | null) => void;
+  /** The user pressed "I sent it" on the dispute tab: the scene settles the revenant. */
+  onDisputeSent?: (id: string) => void;
   /** Demo mode remembers nothing between visits. */
   remember?: boolean;
   now?: () => Date;
@@ -53,6 +56,11 @@ const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
   return e;
 };
 
+/** The user's own calendar day as YYYY-MM-DD (not UTC, which is a day off near midnight). */
+export function localDay(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export function createDashboard(opts: DashboardOpts = {}) {
   const now = opts.now ?? (() => new Date());
   let subs: Subscription[] = [];
@@ -62,6 +70,14 @@ export function createDashboard(opts: DashboardOpts = {}) {
   const celebrated = opts.remember === false ? new Set<string>() : loadCelebrated();
   let rows: Row[] = [];
   let lastListSig = '';
+  /** ISO day the Reaper finished each cancel, for the tombstone's date. */
+  const reaperDoneOn = new Map<string, string>();
+  /** ISO day of the charge that came back (from the revenant event). Never invented. */
+  const newChargeOn = new Map<string, string>();
+  /** Subs whose dispute the user marked sent. Shown on the scene tag. */
+  const disputed = new Set<string>();
+  /** A tombstone exists once the cancel is done or claimed. */
+  const hasGrave = (word: string): boolean => word === 'Verified' || word === 'Waiting to verify';
 
   // Demo (remember: false) keeps "I cancelled it" in memory only, so every demo run starts fresh.
   const sessionClaims: Record<string, string> = {};
@@ -78,7 +94,13 @@ export function createDashboard(opts: DashboardOpts = {}) {
   function compute(): void {
     const c = claims();
     rows = subs.map((sub) => {
-      const assessment = sweep.get(sub.id) ?? assessCancellation({ sub, claim: c[sub.id] ? { claimedAt: c[sub.id]! } : null, now: now() });
+      const claimed = c[sub.id];
+      let assessment = sweep.get(sub.id) ?? assessCancellation({ sub, claim: claimed ? { claimedAt: claimed } : null, now: now() });
+      // It came back, then the Reaper cancelled it again: that newer cancel is the evidence now.
+      const done = reaper.get(sub.id) === 'done' ? reaperDoneOn.get(sub.id) : undefined;
+      if (assessment.level === 'came_back' && done && (!assessment.since || done >= assessment.since.slice(0, 10))) {
+        assessment = assessCancellation({ sub, claim: { claimedAt: done }, now: now() });
+      }
       return { sub, assessment, status: statusFor({ reaper: reaper.get(sub.id) ?? 'none', assessment }) };
     });
   }
@@ -103,10 +125,16 @@ export function createDashboard(opts: DashboardOpts = {}) {
       if (!st || !line) return;
       line.textContent = '';
       line.append(mk('b', '', st.word));
-      opts.onStatus?.(card.dataset['id']!, sceneLabel(st));
+      opts.onStatus?.(card.dataset['id']!, disputed.has(card.dataset['id']!) ? 'Dispute sent' : sceneLabel(st));
       // The detail often starts with the same word ("Verified: no charge seen..."). Say it once.
       const detail = st.detail && !st.detail.toLowerCase().startsWith(st.word.toLowerCase()) ? st.detail : st.detail?.replace(/^[A-Za-z ]+:\s*/, '');
       if (detail) line.append(` · ${detail}`);
+      const row = card.querySelector<HTMLElement>('.btnrow');
+      const tomb = row?.querySelector<HTMLButtonElement>('button[data-tomb]');
+      if (row && hasGrave(st.word) && !tomb) {
+        const name = card.querySelector('h3')?.textContent ?? 'this subscription';
+        row.append(tombButton(card.dataset['id']!, name));
+      } else if (tomb && !hasGrave(st.word)) tomb.remove();
       // Already cancelled (verified, or the user said so): do not offer the Reaper again. The Cancel kit stays.
       const reap = card.querySelector<HTMLButtonElement>('button:not(.ghost)');
       if (reap) {
@@ -148,11 +176,35 @@ export function createDashboard(opts: DashboardOpts = {}) {
       kit.addEventListener('click', () => openKit(r.id));
       act.append(kit);
       if (r.isTrial) act.append(remindButton(r.id, r.name));
+      if (hasGrave(r.status)) act.append(tombButton(r.id, r.name));
       tr.append(name, mk('td', 'num', r.price), mk('td', '', r.forgotten), st, act);
       tb.append(tr);
     }
     table.append(tb);
     $('listView').replaceChildren(table);
+  }
+
+  function tombButton(id: string, name: string): HTMLButtonElement {
+    const b = mk('button', 'ghost', 'See its tombstone'); b.type = 'button';
+    b.dataset['tomb'] = '1';
+    b.setAttribute('aria-label', `See the tombstone for ${name}`);
+    b.addEventListener('click', () => { void openTombstone(id); });
+    return b;
+  }
+
+  /** Open the shareable grave picture for a cancelled subscription. */
+  function openTombstone(id: string): Promise<void> {
+    const row = rows.find((r) => r.sub.id === id);
+    if (!row) return Promise.resolve();
+    const on = claims()[id] ?? reaperDoneOn.get(id) ?? row.assessment.since ?? null;
+    return openTombstoneDialog(buildTombstone(row.sub, row.assessment, on, now())).then(() => {
+      // The button that opened the flow may be gone (auto-open after a cancel): land on this card's tombstone button.
+      if (!document.activeElement || document.activeElement === document.body) {
+        // The card and its List row both carry the button; focus the one that is on screen.
+        const btns = Array.from(document.querySelectorAll<HTMLButtonElement>(`[data-id="${CSS.escape(id)}"] button[data-tomb]`));
+        btns.find((b) => b.offsetParent !== null)?.focus();
+      }
+    });
   }
 
   function remindButton(id: string, name: string): HTMLButtonElement {
@@ -193,7 +245,7 @@ export function createDashboard(opts: DashboardOpts = {}) {
     celebrate();
   }
 
-  function openKit(id: string): void {
+  function openKit(id: string, o: { dispute?: boolean } = {}): void {
     const sub = subs.find((s) => s.id === id) ?? trials.find((t) => t.sub.id === id)?.sub;
     if (!sub) return;
     let row = rows.find((r) => r.sub.id === id);
@@ -205,6 +257,10 @@ export function createDashboard(opts: DashboardOpts = {}) {
     void openCancelKit({
       sub, status: row.status, assessment: row.assessment, claimedOn,
       onClaimed: () => { sweep.delete(id); refresh(); return statusOf(id); },
+      ...(o.dispute ? { startTab: 'dispute' as const } : {}),
+      cancelledOn: reaperDoneOn.get(id) ?? null,
+      newChargeDate: newChargeOn.get(id) ?? null,
+      onDisputeSent: () => { disputed.add(id); reaper.set(id, 'done'); refresh(); opts.onDisputeSent?.(id); },
     }, kitDeps);
   }
 
@@ -222,10 +278,12 @@ export function createDashboard(opts: DashboardOpts = {}) {
   return {
     /** The scene reports its subscriptions and trials here. */
     setData(s: Subscription[], t: TrialRow[]): void { subs = s; trials = t; refresh(); },
-    setReaper(id: string, st: ReaperState): void { reaper.set(id, st); refresh(); },
+    setReaper(id: string, st: ReaperState, newChargeDate?: string): void { reaper.set(id, st); if (st === 'came_back') { disputed.delete(id); if (newChargeDate) newChargeOn.set(id, newChargeDate.slice(0, 10)); } if (st === 'done') reaperDoneOn.set(id, localDay(now())); refresh(); },
+    /** Demo only: say when the Reaper cancelled it, so a scripted comeback has a believable gap. */
+    setCancelledOn(id: string, iso: string): void { reaperDoneOn.set(id, iso.slice(0, 10)); refresh(); },
     /** After a scan: assessments from sweepForChanges win over a fresh calculation. */
     setSweep(results: readonly SweepResult[]): void { sweep = new Map(results.map((r) => [r.id, r.assessment])); refresh(); },
-    statusOf, openKit, remind, refresh, setView,
+    statusOf, openKit, openTombstone, remind, refresh, setView,
   };
 }
 

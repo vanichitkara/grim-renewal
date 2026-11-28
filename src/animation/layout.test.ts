@@ -47,11 +47,18 @@ describe('paging', () => {
 });
 
 describe('slot positions', () => {
-  it('alternate ground door and upper door, ground first (so the first slots are on the ground)', () => {
-    expect(slotPos(0).floor).toBe('ground');
-    expect(slotPos(1).floor).toBe('upper');
+  it('fills the ground floor first, in one row, then the upper floor', () => {
+    for (let i = 0; i < COLS; i++) expect(slotPos(i)).toMatchObject({ floor: 'ground', col: i });
+    expect(slotPos(COLS)).toMatchObject({ floor: 'upper', col: 0 });
     expect(slotPos(PER_PAGE).floor).toBe('ground');
-    expect(slotPos(PER_PAGE + 1).floor).toBe('upper');
+    expect(slotPos(PER_PAGE + COLS).floor).toBe('upper');
+  });
+
+  it('four subscriptions stand in one row; a fifth gets its own door upstairs', () => {
+    const four = [0, 1, 2, 3].map(slotPos);
+    expect(new Set(four.map((s) => s.floor))).toEqual(new Set(['ground']));
+    expect(new Set(four.map((s) => s.cx)).size).toBe(4);
+    expect(slotPos(4).floor).toBe('upper');
   });
 
   it('every slot is a door of the same size on one of two floors: 4 ground, 4 upper per page', () => {
@@ -86,7 +93,7 @@ describe('slot positions', () => {
 
   it('upper doors stand above the ground doors, with room for a tag between', () => {
     for (let c = 0; c < COLS; c++) {
-      const g = slotPos(c * 2), u = slotPos(c * 2 + 1);
+      const g = slotPos(c), u = slotPos(c + COLS);
       expect(u.cx).toBe(g.cx);
       expect(u.feetY).toBeLessThan(g.top);
       expect(u.tagY).toBeLessThanOrEqual(g.top);
@@ -100,7 +107,7 @@ describe('slot positions', () => {
   });
 
   it('puts the reaper beside the door, hovering up to the landing for upper doors', () => {
-    const ground = slotPos(0), upper = slotPos(1);
+    const ground = slotPos(0), upper = slotPos(COLS);
     expect(ground.reaperLift).toBe(0);
     expect(upper.reaperLift).toBe(FLOOR - UPPER_FLOOR);
     expect(ground.reaperX).toBeLessThan(ground.cx);

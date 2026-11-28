@@ -8,7 +8,7 @@
 <meta name="description" content="Grim Renewal finds your forgotten subscriptions and sends the Reaper to cancel them while you watch and approve.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Metal+Mania&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <script>
 /* Google sends the user back to the site root. Hand that return to the app page. */
 if (/[#&](access_token|error|bridge)=/.test(location.hash)) location.replace('./app.html' + location.search + location.hash);
@@ -26,7 +26,7 @@ if (/[#&](access_token|error|bridge)=/.test(location.hash)) location.replace('./
   --spirit: #c99bff;
   --torch:  #ff9a3c;
   /* Readability first: the pixel face is for the logo only. */
-  --brand:   "Pixelify Sans", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --brand:   "Metal Mania", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
   --display: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
   --body:    "Atkinson Hyperlegible", system-ui, sans-serif;
   color-scheme: dark;
@@ -50,7 +50,8 @@ section { padding: 56px 0; border-top: 2px solid var(--stone); }
 
 /* Header */
 .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; }
-.brand { font-family: var(--brand); font-weight: 700; font-size: 20px; color: var(--bone); text-decoration: none; }
+.brand { font-family: var(--brand); font-weight: 400; font-size: 22px; color: var(--bone); text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
+.mark { image-rendering: pixelated; flex: none; }
 .top nav { display: flex; gap: 18px; flex-wrap: wrap; }
 .top nav a { color: var(--mist); text-decoration: none; font-weight: 700; }
 .top nav a:hover { color: var(--bone); text-decoration: underline; }
@@ -61,7 +62,7 @@ section { padding: 56px 0; border-top: 2px solid var(--stone); }
 .scene { position: relative; width: 100%; aspect-ratio: 480 / 220; max-height: 460px; margin: 8px 0 24px; border: 2px solid var(--stone); border-radius: 4px; overflow: hidden; background: var(--crypt); }
 #scene { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
 .hero-copy { text-align: center; }
-.hero h1 { font-weight: 700; font-size: clamp(44px, 9vw, 88px); line-height: 1; letter-spacing: 1px; color: var(--bone);
+.hero h1 { font-weight: 400; font-size: clamp(44px, 9vw, 88px); line-height: 1; letter-spacing: 1px; color: var(--bone);
   text-shadow: 0 0 18px rgba(255,154,60,.55), 0 4px 0 var(--stone); }
 .hero h1 span { color: var(--blood); }
 .tagline { font-family: var(--display); font-size: clamp(20px, 3vw, 28px); color: var(--coin); margin: 14px 0 6px; }
@@ -119,7 +120,7 @@ section { padding: 56px 0; border-top: 2px solid var(--stone); }
 
 footer { border-top: 2px solid var(--stone); padding: 32px 0 48px; color: var(--mist); text-align: center; }
 footer a { margin: 0 8px; }
-footer .brand { display: block; margin-bottom: 6px; }
+footer .brand { display: inline-flex; margin-bottom: 6px; }
 
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
@@ -130,7 +131,7 @@ footer .brand { display: block; margin-bottom: 6px; }
 <header class="hero">
   <div class="wrap">
     <div class="top">
-      <a class="brand" href="./index.html">Grim Renewal</a>
+      <a class="brand" href="./index.html"><img class="mark" src="./logo.svg" alt="" width="28" height="28">Grim Renewal</a>
       <nav aria-label="Primary">
         <a href="#how">How it works</a>
         <a href="#features">Features</a>
@@ -232,7 +233,7 @@ footer .brand { display: block; margin-bottom: 6px; }
 
 <footer>
   <div class="wrap">
-    <span class="brand">Grim Renewal</span>
+    <span class="brand"><img class="mark" src="./logo.svg" alt="" width="28" height="28">Grim Renewal</span>
     <p>Make sure the dead stay dead.</p>
     <p><a href="./app.html">Open the app</a> · <a href="./app.html?demo">Try the demo</a></p>
   </div>
