@@ -85,7 +85,7 @@ function fit(ctx: CanvasRenderingContext2D, text: string, family: string, weight
 }
 
 /** Break `text` into lines no wider than `maxW` (current font). */
-function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
+function wrap(ctx: Pick<CanvasRenderingContext2D, 'measureText'>, text: string, maxW: number): string[] {
   const out: string[] = [];
   let cur = '';
   for (const w of text.split(/\s+/)) {
@@ -97,6 +97,88 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number): string
 }
 
 const PX = 4; // one art pixel
+
+/** Space between the text and the stone's edge, in canvas pixels (the edge bands are 8 px of that). */
+export const TOMB_PAD_X = 22;
+/** Space below the carved cross and above the moss, in canvas pixels. */
+export const TOMB_PAD_TOP = 18;
+export const TOMB_PAD_BOTTOM = 14;
+
+export interface StoneShape { tx0: number; tx1: number; top: number; archR: number; cx: number; bottomRow: number }
+export interface PlacedLine { text: string; font: string; size: number; color: string; x: number; y: number; maxW: number }
+type Measurer = Pick<CanvasRenderingContext2D, 'measureText'> & { font: string };
+
+/** Inner width of the stone (canvas px) over the band of rows [yTop, yBottom], minus the side padding. */
+export function stoneInnerWidth(s: StoneShape, yTop: number, yBottom: number): number {
+  let w = Infinity;
+  for (let yp = Math.floor(yTop); yp <= Math.ceil(yBottom); yp++) {
+    const row = yp / PX;
+    const dy = s.archR - (row - s.top);
+    const half = dy > 0 ? Math.sqrt(Math.max(0, s.archR * s.archR - dy * dy)) : s.archR;
+    w = Math.min(w, half * 2 * PX);
+  }
+  return Math.max(0, w - 2 * TOMB_PAD_X);
+}
+
+/**
+ * Pure layout: where every line of text goes so it stays inside the stone with padding.
+ * The block is centred in the safe area (below the cross, above the moss); each line shrinks to the stone's
+ * width at its own height, and the epitaph wraps to at most two lines.
+ */
+export function layoutTombstoneText(ctx: Measurer, m: TombstoneModel, family: string, s: StoneShape): PlacedLine[] {
+  const x = (s.cx * PX) | 0;
+  const safeTop = (s.top + 11) * PX + TOMB_PAD_TOP;
+  const safeBottom = s.bottomRow * PX - TOMB_PAD_BOTTOM;
+  const spec = [
+    { text: m.title, weight: '700', size: 26, min: 13, color: BONE, gap: 10, maxLines: 2 },
+    { text: m.line, weight: '400', size: 17, min: 12, color: MIST, gap: 12, maxLines: 2 },
+    { text: m.saved, weight: '700', size: 22, min: 12, color: COIN, gap: 8, maxLines: 1 },
+    { text: `${m.dateText} · ${m.rot}`, weight: '400', size: 14, min: 10, color: MIST, gap: 0, maxLines: 1 },
+  ];
+  // The band a line may use: from just above its glyph tops to the bottom of its line box.
+  const band = (top: number, lineH: number): number => stoneInnerWidth(s, top - 2, top + lineH);
+  /** Last resort at the smallest size: cut the line and end it with "…" so it still fits. */
+  const clip = (t: string, maxW: number): string => {
+    if (ctx.measureText(t).width <= maxW) return t;
+    let cut = t;
+    while (cut.length > 1 && ctx.measureText(cut + '…').width > maxW) cut = cut.slice(0, -1);
+    return cut.trimEnd() + '…';
+  };
+
+  // Two passes: the first finds the block height, the second centres it and fits each line to its own row.
+  let placed: PlacedLine[] = [];
+  let startY = safeTop;
+  for (let pass = 0; pass < 2; pass++) {
+    placed = [];
+    let y = startY;
+    for (const p of spec) {
+      let size = p.size;
+      let texts: string[] = [p.text];
+      for (; ; size--) {
+        ctx.font = `${p.weight} ${size}px ${family}`;
+        const lineH = Math.round(size * 1.25);
+        const oneFits = ctx.measureText(p.text).width <= band(y, lineH);
+        // Shrink a little on one line first (up to 6 px); wrap only when that is not enough.
+        texts = oneFits || p.maxLines === 1 || size > p.size - 6 ? [p.text] : wrap(ctx, p.text, band(y, lineH * p.maxLines));
+        const fits = texts.length <= p.maxLines && texts.every((t, i) => ctx.measureText(t).width <= band(y + i * lineH, lineH));
+        if (fits || size <= p.min) break;
+      }
+      const lineH = Math.round(size * 1.25);
+      if (texts.length > p.maxLines) {
+        texts = [...texts.slice(0, p.maxLines - 1), texts.slice(p.maxLines - 1).join(' ')];
+      }
+      texts.forEach((t, i) => {
+        const top = y + i * lineH;
+        const maxW = band(top, lineH);
+        placed.push({ text: clip(t, maxW), font: `${p.weight} ${size}px ${family}`, size, color: p.color, x, y: top + Math.round(size * 0.95), maxW });
+      });
+      y += texts.length * lineH + p.gap;
+    }
+    const blockH = y - startY;
+    startY = Math.max(safeTop, safeTop + Math.floor((safeBottom - safeTop - blockH) / 2));
+  }
+  return placed;
+}
 
 function px(ctx: CanvasRenderingContext2D, color: string, x: number, y: number, w = 1, h = 1): void {
   ctx.fillStyle = color;
@@ -148,31 +230,16 @@ export function drawTombstone(ctx: CanvasRenderingContext2D, m: TombstoneModel, 
   px(ctx, MIST, cx - 0.5, top + 4, 1, 6);
   px(ctx, MIST, cx - 2.5, top + 6, 5, 1);
 
-  // Text, centred on the stone.
-  const textW = (tx1 - tx0) * PX - 40;
-  const mid = (cx * PX) | 0;
+  // Text: laid out inside the stone's safe area, each line fitted to the stone's width at its own height.
+  const lines = layoutTombstoneText(ctx, m, family, { tx0, tx1, top, archR, cx, bottomRow: grassTop - 2 });
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-
-  let y = (top + 16) * PX + 8;
-  ctx.fillStyle = BONE;
-  fit(ctx, m.title, family, '700', 24, 12, textW);
-  ctx.fillText(m.title, mid, y);
-
-  y += 26;
-  ctx.fillStyle = MIST;
-  ctx.font = `400 17px ${family}`;
-  for (const l of wrap(ctx, m.line, textW).slice(0, 3)) { ctx.fillText(l, mid, y); y += 22; }
-
-  y += 8;
-  ctx.fillStyle = COIN;
-  fit(ctx, m.saved, family, '700', 20, 11, textW);
-  ctx.fillText(m.saved, mid, y);
-
-  y += 22;
-  ctx.fillStyle = MIST;
-  ctx.font = `400 13px ${family}`;
-  ctx.fillText(`${m.dateText} · ${m.rot}`, mid, y);
+  for (const l of lines) {
+    ctx.font = l.font;
+    ctx.fillStyle = l.color;
+    ctx.fillText(l.text, l.x, l.y);
+  }
+  const mid = (cx * PX) | 0;
 
   // Footer on the grass.
   ctx.fillStyle = BONE;
