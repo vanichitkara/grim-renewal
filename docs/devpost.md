@@ -26,6 +26,10 @@ We wanted something that finds the zombies, proves the savings, and makes cancel
   on your own machine, so the server never learns what you pay for.
 - **Honest savings:** a missing receipt is only "no charge seen". "Verified" needs a cancellation and a full billing cycle with no charge.
 - **Trial guard:** free trials go to the graveyard, with a calendar reminder before they charge.
+- **Rot meter:** the longer a subscription goes unused, the worse its door looks: dust, then cobwebs, then boards nailed across. The zombie behind it rots to match.
+- **Tombstone card:** every cancel gets a shareable grave picture, with an epitaph built from real data and the money saved a year.
+- **Revenant fight:** if a cancelled charge comes back, it bursts from its grave. **Fight back** opens a filled-in dispute letter for your card company.
+- **A guide ghost** tells you what to tap next, and the error messages are spooky jokes that still say how to fix things.
 
 ## How we built it (Kiro)
 
@@ -64,9 +68,24 @@ Specs and steering turn "please remember" into rules the agent cannot forget. Ho
 
 ## What's next
 
-- A revenant dispute flow: when a cancelled charge comes back, a ready-made letter for your card issuer.
+- The Chrome extension on the Chrome Web Store (today it loads unpacked).
 - Ghost accounts: services you still have but never use.
 - More companies in the shared tips list. The project is MIT-licensed; contributions are welcome.
+
+## Pre-existing work (disclosure)
+
+Grim Renewal was started for this hackathon; the repository was created on 2026-11-22. Before writing code, I sketched the idea and a one-file
+animation prototype ("Reaper's Rounds", a single HTML page with the reaper and doors) in a chat with an AI assistant. Kiro used that sketch as a
+reference for the first scene; the relevant part is kept in `docs/reference/graveyard-prototype-excerpt.md`. All code in the repository was written
+during the hackathon. Third-party libraries are listed in `package.json`. All pixel art and sounds are original, drawn and made by script.
+
+## Testing the app (for judges)
+
+- **No sign-in needed:** open the demo, https://vanichitkara.github.io/grim-renewal/app.html?demo. It runs the whole flow with sample data:
+  send the Reaper to a door, see the tombstone, press "Show a cancelled charge coming back", then **Fight back**.
+- **Many subscriptions:** add `&many` to the demo link to see paging and both floors.
+- **Real Gmail:** Google sign-in is in testing mode, so only listed test users can connect. Ask for test access if you want to try a real inbox.
+- **Real browser cancels:** see "Browser cancels" in the README to load the Chrome extension (Load unpacked).
 
 ## Built With
 
